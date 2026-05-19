@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GAMESTACK — Ma Bibliothèque</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #08090d;
+    --surface: #0f1117;
+    --surface2: #161820;
+    --border: #1e2130;
+    --accent: #00f5a0;
+    --accent2: #7b2fff;
+    --accent3: #ff3d71;
+    --text: #e8eaf6;
+    --muted: #4a4e6a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Space Mono', monospace; min-height: 100vh; overflow-x: hidden; }
+  body::before { content: ''; position: fixed; inset: 0; background-image: linear-gradient(rgba(0,245,160,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,245,160,0.03) 1px, transparent 1px); background-size: 40px 40px; pointer-events: none; z-index: 0; }
+  body::after { content: ''; position: fixed; inset: 0; background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.12) 2px, rgba(0,0,0,0.12) 4px); pointer-events: none; z-index: 1000; }
+
+  /* ====== VIEWS ====== */
+  .view { display: none; position: relative; z-index: 5; }
+  .view.active { display: block; }
+
+  /* ====== HEADER ====== */
+  header { position: sticky; top: 0; z-index: 100; display: flex; align-items: center; justify-content: space-between; padding: 18px 40px; border-bottom: 1px solid var(--border); background: rgba(8,9,13,0.95); backdrop-filter: blur(12px); }
+  .logo { font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 1.4rem; letter-spacing: 0.2em; color: var(--accent); text-shadow: 0 0 20px rgba(0,245,160,0.4); cursor: pointer; }
+  .logo span { color: var(--accent2); }
+  .logo::after { content: '▮'; animation: blink 1s step-end infinite; color: var(--accent); margin-left: 4px; font-size: 0.9rem; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .header-right { display: flex; align-items: center; gap: 20px; }
+  .header-stats { display: flex; gap: 24px; font-size: 0.65rem; color: var(--muted); letter-spacing: 0.1em; }
+  .stat-val { color: var(--accent); font-weight: 700; font-size: 0.9rem; display: block; font-family: 'Orbitron', sans-serif; }
+  .nav-back { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 8px 16px; font-family: 'Orbitron', sans-serif; font-size: 0.65rem; letter-spacing: 0.1em; cursor: pointer; transition: all 0.2s; display: none; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+  .nav-back:hover { border-color: var(--accent); color: var(--accent); }
+  .nav-back.show { display: block; }
+
+  /* ====== HERO ====== */
+  .hero { padding: 50px 40px 30px; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+  .hero-title { font-family: 'Orbitron', sans-serif; font-size: clamp(1.8rem, 4vw, 3.5rem); font-weight: 900; line-height: 1; letter-spacing: -0.02em; }
+  .hero-title .line2 { color: var(--accent); text-shadow: 0 0 40px rgba(0,245,160,0.3); }
+  .add-btn { background: var(--accent); color: var(--bg); border: none; padding: 12px 24px; font-family: 'Orbitron', sans-serif; font-weight: 700; font-size: 0.7rem; letter-spacing: 0.15em; cursor: pointer; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: all 0.2s; white-space: nowrap; flex-shrink: 0; }
+  .add-btn:hover { background: #fff; box-shadow: 0 0 30px rgba(0,245,160,0.4); transform: translateY(-2px); }
+
+  /* ====== FILTERS ====== */
+  .filters-bar { padding: 0 40px 20px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .filter-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 6px 14px; font-family: 'Space Mono', monospace; font-size: 0.65rem; letter-spacing: 0.08em; cursor: pointer; transition: all 0.2s; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+  .filter-btn:hover, .filter-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(0,245,160,0.05); }
+  .search-wrap { margin-left: auto; position: relative; }
+  .search-wrap input { background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 8px 16px 8px 34px; font-family: 'Space Mono', monospace; font-size: 0.72rem; width: 200px; outline: none; transition: border 0.2s; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+  .search-wrap input:focus { border-color: var(--accent); }
+  .search-wrap input::placeholder { color: var(--muted); }
+  .search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 0.75rem; pointer-events: none; }
+
+  /* ====== GRID ====== */
+  .games-grid { padding: 0 40px 60px; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+
+  /* ====== GAME CARD ====== */
+  .game-card { background: var(--surface); border: 1px solid var(--border); position: relative; overflow: hidden; transition: transform 0.25s, border-color 0.25s; animation: fadeUp 0.4s ease both; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+  .game-card:hover { border-color: var(--accent); transform: translateY(-4px); }
+  .game-card:hover .card-glow { opacity: 1; }
+  .card-glow { position: absolute; inset: 0; background: linear-gradient(135deg, rgba(0,245,160,0.06), transparent); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+  .card-cover-placeholder { width: 100%; height: 200px; background: var(--surface2); display: flex; align-items: center; justify-content: center; font-size: 3rem; position: relative; overflow: hidden; }
+  .card-cover-placeholder::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(255,255,255,0.015) 10px, rgba(255,255,255,0.015) 20px); }
+  .playable-badge { position: absolute; top: 10px; left: 10px; background: var(--accent); color: var(--bg); padding: 3px 10px; font-size: 0.55rem; font-family: 'Orbitron', sans-serif; letter-spacing: 0.15em; font-weight: 700; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); z-index: 2; }
+  .card-status { position: absolute; top: 10px; right: 10px; padding: 3px 10px; font-size: 0.55rem; font-family: 'Orbitron', sans-serif; letter-spacing: 0.12em; font-weight: 700; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); z-index: 2; }
+  .status-playing { background: var(--accent); color: var(--bg); }
+  .status-finished { background: var(--accent2); color: #fff; }
+  .status-wishlist { background: var(--surface); border: 1px solid var(--muted); color: var(--muted); }
+  .status-paused { background: #ff9f00; color: var(--bg); }
+  .card-body { padding: 12px 14px 14px; }
+  .card-platform { font-size: 0.6rem; color: var(--muted); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 3px; }
+  .card-title { font-family: 'Orbitron', sans-serif; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.05em; line-height: 1.3; margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .card-genre { font-size: 0.62rem; color: var(--muted); }
+  .card-rating { display: flex; gap: 2px; font-size: 0.6rem; }
+  .star { color: var(--muted); }
+  .star.on { color: #ffd600; }
+  .card-actions { display: flex; gap: 0; border-top: 1px solid var(--border); }
+  .card-action { flex: 1; background: transparent; border: none; color: var(--muted); padding: 8px 4px; font-size: 0.6rem; font-family: 'Space Mono', monospace; cursor: pointer; transition: all 0.15s; border-right: 1px solid var(--border); }
+  .card-action:last-child { border-right: none; }
+  .card-action:hover { color: var(--accent); background: rgba(0,245,160,0.05); }
+  .card-action.play-action:hover { color: var(--bg); background: var(--accent); }
+  .empty-card { border: 1px dashed var(--border); height: 330px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; cursor: pointer; transition: border-color 0.2s; }
+  .empty-card:hover { border-color: var(--accent); background: rgba(0,245,160,0.02); }
+  .empty-card .plus { font-size: 2.2rem; color: var(--muted); line-height: 1; transition: color 0.2s; }
+  .empty-card:hover .plus { color: var(--accent); }
+  .empty-card p { font-size: 0.65rem; color: var(--muted); letter-spacing: 0.1em; transition: color 0.2s; }
+  .empty-card:hover p { color: var(--accent); }
+
+  /* ====== GAME VIEW ====== */
+  #gameView { min-height: 100vh; }
+  .game-header { padding: 24px 40px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
+  .game-info h2 { font-family: 'Orbitron', sans-serif; font-size: 1.4rem; font-weight: 900; letter-spacing: 0.1em; color: var(--accent); }
+  .game-info p { font-size: 0.7rem; color: var(--muted); margin-top: 4px; letter-spacing: 0.1em; }
+  .game-canvas-wrap { display: flex; justify-content: center; align-items: flex-start; padding: 30px 40px; }
+  canvas { display: block; border: 1px solid var(--border); image-rendering: pixelated; }
+  .game-controls-info { display: flex; justify-content: center; gap: 32px; padding: 0 40px 30px; flex-wrap: wrap; }
+  .ctrl-item { text-align: center; }
+  .ctrl-key { background: var(--surface2); border: 1px solid var(--border); border-bottom-width: 3px; padding: 6px 12px; font-family: 'Orbitron', sans-serif; font-size: 0.65rem; letter-spacing: 0.1em; color: var(--accent); display: inline-block; }
+  .ctrl-label { font-size: 0.6rem; color: var(--muted); margin-top: 6px; letter-spacing: 0.1em; }
+
+  /* ====== MODAL ====== */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 500; display: flex; align-items: center; justify-content: center; padding: 20px; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal { background: var(--surface); border: 1px solid var(--accent); width: 100%; max-width: 460px; position: relative; transform: translateY(20px); transition: transform 0.25s; box-shadow: 0 0 60px rgba(0,245,160,0.12); }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .corner { position: absolute; width: 10px; height: 10px; }
+  .corner-tl { top: -1px; left: -1px; border-top: 2px solid var(--accent); border-left: 2px solid var(--accent); }
+  .corner-tr { top: -1px; right: -1px; border-top: 2px solid var(--accent); border-right: 2px solid var(--accent); }
+  .corner-bl { bottom: -1px; left: -1px; border-bottom: 2px solid var(--accent); border-left: 2px solid var(--accent); }
+  .corner-br { bottom: -1px; right: -1px; border-bottom: 2px solid var(--accent); border-right: 2px solid var(--accent); }
+  .modal-header { padding: 18px 22px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .modal-title { font-family: 'Orbitron', sans-serif; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.15em; color: var(--accent); }
+  .modal-close { background: none; border: none; color: var(--muted); font-size: 1.1rem; cursor: pointer; transition: color 0.15s; }
+  .modal-close:hover { color: var(--accent3); }
+  .modal-body { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group label { font-size: 0.6rem; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; }
+  .form-group input, .form-group select, .form-group textarea { background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 9px 13px; font-family: 'Space Mono', monospace; font-size: 0.78rem; outline: none; transition: border 0.2s; width: 100%; resize: vertical; }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--accent); }
+  .form-group select option { background: var(--surface2); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .emoji-picker { display: flex; gap: 6px; flex-wrap: wrap; }
+  .emoji-opt { font-size: 1.4rem; cursor: pointer; padding: 3px; border: 2px solid transparent; border-radius: 4px; transition: border-color 0.15s; line-height: 1; }
+  .emoji-opt:hover, .emoji-opt.sel { border-color: var(--accent); }
+  .rating-input { display: flex; gap: 8px; font-size: 1.3rem; cursor: pointer; }
+  .r-star { color: var(--muted); transition: color 0.1s; }
+  .r-star:hover, .r-star.active { color: #ffd600; }
+  .modal-footer { padding: 14px 22px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+  .btn-cancel { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 9px 18px; font-family: 'Space Mono', monospace; font-size: 0.72rem; cursor: pointer; transition: all 0.15s; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+  .btn-cancel:hover { border-color: var(--muted); color: var(--text); }
+  .btn-save { background: var(--accent); border: none; color: var(--bg); padding: 9px 22px; font-family: 'Orbitron', sans-serif; font-weight: 700; font-size: 0.68rem; letter-spacing: 0.12em; cursor: pointer; transition: all 0.15s; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+  .btn-save:hover { background: #fff; }
+  .delete-modal .modal { border-color: var(--accent3); box-shadow: 0 0 60px rgba(255,61,113,0.12); }
+  .delete-modal .modal-title { color: var(--accent3); }
+  .delete-modal .corner { border-color: var(--accent3); }
+  .btn-delete { background: var(--accent3); border: none; color: #fff; padding: 9px 22px; font-family: 'Orbitron', sans-serif; font-weight: 700; font-size: 0.68rem; letter-spacing: 0.12em; cursor: pointer; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+  .no-results { grid-column: 1/-1; text-align: center; padding: 80px 20px; color: var(--muted); font-size: 0.82rem; letter-spacing: 0.1em; }
+  .no-results .icon { font-size: 2.5rem; margin-bottom: 14px; display: block; }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+  @media (max-width: 640px) {
+    header, .hero, .filters-bar, .games-grid { padding-left: 16px; padding-right: 16px; }
+    .header-stats { display: none; }
+    .hero { flex-direction: column; align-items: flex-start; }
+    .form-row { grid-template-columns: 1fr; }
+    .search-wrap { margin-left: 0; width: 100%; }
+    .search-wrap input { width: 100%; }
+    .game-canvas-wrap { padding: 16px; overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo" onclick="showHome()">GAME<span>STACK</span></div>
+  <div class="header-right">
+    <div class="header-stats">
+      <div><span class="stat-val" id="totalCount">0</span>TOTAL</div>
+      <div><span class="stat-val" id="playingCount">0</span>EN COURS</div>
+      <div><span class="stat-val" id="finishedCount">0</span>TERMINÉS</div>
+    </div>
+    <button class="nav-back" id="backBtn" onclick="showHome()">← BIBLIOTHÈQUE</button>
+  </div>
+</header>
+
+<!-- HOME VIEW -->
+<div class="view active" id="homeView">
+  <div class="hero">
+    <div class="hero-title">MA<br><span class="line2">BIBLIOTHÈQUE</span></div>
+    <button class="add-btn" onclick="openAddModal()">+ AJOUTER UN JEU</button>
+  </div>
+  <div class="filters-bar">
+    <button class="filter-btn active" onclick="setFilter('all',this)">TOUS</button>
+    <button class="filter-btn" onclick="setFilter('playing',this)">EN COURS</button>
+    <button class="filter-btn" onclick="setFilter('finished',this)">TERMINÉS</button>
+    <button class="filter-btn" onclick="setFilter('paused',this)">EN PAUSE</button>
+    <button class="filter-btn" onclick="setFilter('wishlist',this)">SOUHAITS</button>
+    <div class="search-wrap">
+      <span class="search-icon">⌕</span>
+      <input type="text" id="searchInput" placeholder="RECHERCHER..." oninput="renderGrid()">
+    </div>
+  </div>
+  <div class="games-grid" id="gamesGrid"></div>
+</div>
+
+<!-- GAME VIEW -->
+<div class="view" id="gameView">
+  <div class="game-header">
+    <div class="game-info">
+      <h2 id="gameViewTitle">—</h2>
+      <p id="gameViewDesc">—</p>
+    </div>
+  </div>
+  <div class="game-canvas-wrap">
+    <canvas id="gameCanvas"></canvas>
+  </div>
+  <div class="game-controls-info" id="controlsInfo"></div>
+</div>
+
+<!-- ADD/EDIT MODAL -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <div class="corner corner-tl"></div><div class="corner corner-tr"></div>
+    <div class="corner corner-bl"></div><div class="corner corner-br"></div>
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">AJOUTER UN JEU</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group"><label>TITRE *</label><input type="text" id="gameTitle" placeholder="ex: Mario Kart"></div>
+      <div class="form-row">
+        <div class="form-group"><label>PLATEFORME</label>
+          <select id="gamePlatform"><option value="">— Choisir —</option><option>PC</option><option>PlayStation 5</option><option>PlayStation 4</option><option>Xbox Series X</option><option>Nintendo Switch</option><option>Mobile</option><option>Autre</option></select>
+        </div>
+        <div class="form-group"><label>GENRE</label>
+          <select id="gameGenre"><option value="">— Choisir —</option><option>Course</option><option>Action</option><option>RPG</option><option>FPS</option><option>Aventure</option><option>Stratégie</option><option>Sport</option><option>Simulation</option><option>Plateforme</option><option>Puzzle</option><option>Autre</option></select>
+        </div>
+      </div>
+      <div class="form-group"><label>STATUT</label>
+        <select id="gameStatus"><option value="playing">🟢 En cours</option><option value="finished">🟣 Terminé</option><option value="paused">🟡 En pause</option><option value="wishlist">⚪ Souhait</option></select>
+      </div>
+      <div class="form-group"><label>ICÔNE</label>
+        <div class="emoji-picker" id="emojiPicker"></div>
+      </div>
+      <div class="form-group"><label>NOTE</label>
+        <div class="rating-input" id="ratingInput">
+          <span class="r-star" data-v="1">★</span><span class="r-star" data-v="2">★</span><span class="r-star" data-v="3">★</span><span class="r-star" data-v="4">★</span><span class="r-star" data-v="5">★</span>
+        </div>
+      </div>
+      <div class="form-group"><label>NOTES</label><textarea id="gameNotes" rows="2" placeholder="Tes impressions..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal()">ANNULER</button>
+      <button class="btn-save" onclick="saveGame()">SAUVEGARDER</button>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE MODAL -->
+<div class="modal-overlay delete-modal" id="deleteModal">
+  <div class="modal">
+    <div class="corner corner-tl"></div><div class="corner corner-tr"></div>
+    <div class="corner corner-bl"></div><div class="corner corner-br"></div>
+    <div class="modal-header">
+      <div class="modal-title">SUPPRIMER ?</div>
+      <button class="modal-close" onclick="closeDeleteModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:.82rem;color:var(--muted);line-height:1.6">Supprimer <strong id="deleteGameName" style="color:var(--text)"></strong> ? Action irréversible.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeDeleteModal()">ANNULER</button>
+      <button class="btn-delete" onclick="confirmDelete()">SUPPRIMER</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  STATE & LIBRARY
+// ============================================================
+let games = JSON.parse(localStorage.getItem('gamestack_v2') || '[]');
+let currentFilter = 'all';
+let editingId = null;
+let deleteId = null;
+let selectedEmoji = '🎮';
+let selectedRating = 0;
+let currentGame = null;
+let animId = null;
+
+const PLAYABLE = {
+  'neon_racer': {
+    title: 'NEON RACER',
+    desc: 'Évite les obstacles à grande vitesse',
+    platform: 'Navigateur', genre: 'Course', status: 'playing', emoji: '🏎️', rating: 0,
+    controls: [
+      { key: '← →', label: 'DÉPLACER' },
+      { key: 'ESPACE', label: 'BOOST' },
+    ]
+  },
+  'pixel_drift': {
+    title: 'PIXEL DRIFT',
+    desc: 'Course sur circuit — tiens ta trajectoire !',
+    platform: 'Navigateur', genre: 'Course', status: 'playing', emoji: '🚗', rating: 0,
+    controls: [
+      { key: '← →', label: 'VIRER' },
+      { key: '↑ ↓', label: 'VITESSE' },
+    ]
+  },
+  'turbo_dodge': {
+    title: 'TURBO DODGE',
+    desc: 'Dodgeball automobiles — survie infinie',
+    platform: 'Navigateur', genre: 'Course', status: 'playing', emoji: '🏁', rating: 0,
+    controls: [
+      { key: '← →', label: 'DÉPLACER' },
+      { key: '↑ ↓', label: 'AVANCER/RECULER' },
+    ]
+  }
+};
+
+if (games.length === 0) {
+  const base = [
+    { id: 1, gameId: 'neon_racer', title: 'NEON RACER', platform: 'Navigateur', genre: 'Course', status: 'playing', emoji: '🏎️', rating: 0, notes: 'Jeu inclus — jouable directement !', playable: true },
+    { id: 2, gameId: 'pixel_drift', title: 'PIXEL DRIFT', platform: 'Navigateur', genre: 'Course', status: 'playing', emoji: '🚗', rating: 0, notes: 'Jeu inclus — jouable directement !', playable: true },
+    { id: 3, gameId: 'turbo_dodge', title: 'TURBO DODGE', platform: 'Navigateur', genre: 'Course', status: 'playing', emoji: '🏁', rating: 0, notes: 'Jeu inclus — jouable directement !', playable: true },
+  ];
+  games = base;
+  save();
+}
+
+function save() { localStorage.setItem('gamestack_v2', JSON.stringify(games)); }
+function nextId() { return games.length ? Math.max(...games.map(g => g.id)) + 1 : 1; }
+
+// ============================================================
+//  VIEWS
+// ============================================================
+function showHome() {
+  stopGame();
+  document.getElementById('homeView').classList.add('active');
+  document.getElementById('gameView').classList.remove('active');
+  document.getElementById('backBtn').classList.remove('show');
+  renderGrid();
+}
+
+function showGame(id) {
+  const g = games.find(x => x.id === id);
+  if (!g || !g.playable) return;
+  document.getElementById('homeView').classList.remove('active');
+  document.getElementById('gameView').classList.add('active');
+  document.getElementById('backBtn').classList.add('show');
+  document.getElementById('gameViewTitle').textContent = g.title;
+  document.getElementById('gameViewDesc').textContent = g.notes || '';
+  const meta = PLAYABLE[g.gameId];
+  const ctrlHtml = (meta?.controls || []).map(c =>
+    `<div class="ctrl-item"><div class="ctrl-key">${c.key}</div><div class="ctrl-label">${c.label}</div></div>`
+  ).join('');
+  document.getElementById('controlsInfo').innerHTML = ctrlHtml;
+  startGame(g.gameId);
+}
+
+// ============================================================
+//  RENDER GRID
+// ============================================================
+function renderGrid() {
+  const q = (document.getElementById('searchInput').value || '').toLowerCase();
+  const filtered = games.filter(g => {
+    const mf = currentFilter === 'all' || g.status === currentFilter;
+    const ms = !q || g.title.toLowerCase().includes(q) || (g.genre||'').toLowerCase().includes(q);
+    return mf && ms;
+  });
+  const grid = document.getElementById('gamesGrid');
+  const statusLabels = { playing:'EN COURS', finished:'TERMINÉ', paused:'EN PAUSE', wishlist:'SOUHAIT' };
+  const statusClass = { playing:'status-playing', finished:'status-finished', paused:'status-paused', wishlist:'status-wishlist' };
+
+  if (!filtered.length && !q) {
+    grid.innerHTML = `<div class="empty-card" onclick="openAddModal()"><div class="plus">+</div><p>AJOUTER TON PREMIER JEU</p></div>`;
+  } else if (!filtered.length) {
+    grid.innerHTML = `<div class="no-results"><span class="icon">🔍</span>AUCUN JEU TROUVÉ</div>`;
+  } else {
+    grid.innerHTML = filtered.map((g, i) => {
+      const stars = [1,2,3,4,5].map(n=>`<span class="star ${n<=g.rating?'on':''}">★</span>`).join('');
+      const playBtn = g.playable ? `<button class="card-action play-action" onclick="showGame(${g.id})">▶ JOUER</button>` : '';
+      const badge = g.playable ? `<div class="playable-badge">JOUABLE</div>` : '';
+      return `
+      <div class="game-card" style="animation-delay:${i*0.05}s">
+        <div class="card-glow"></div>
+        <div class="card-cover-placeholder">${badge}<span>${g.emoji||'🎮'}</span></div>
+        <span class="card-status ${statusClass[g.status]}">${statusLabels[g.status]}</span>
+        <div class="card-body">
+          <div class="card-platform">${g.platform||'—'}</div>
+          <div class="card-title" title="${g.title}">${g.title}</div>
+          <div class="card-meta"><span class="card-genre">${g.genre||'—'}</span><div class="card-rating">${stars}</div></div>
+          <div class="card-actions">
+            ${playBtn}
+            <button class="card-action" onclick="openEditModal(${g.id})">✎ ÉDITER</button>
+            <button class="card-action" onclick="openDeleteModal(${g.id})">✕</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('') +
+    `<div class="empty-card" onclick="openAddModal()"><div class="plus">+</div><p>AJOUTER UN JEU</p></div>`;
+  }
+
+  document.getElementById('totalCount').textContent = games.length;
+  document.getElementById('playingCount').textContent = games.filter(g=>g.status==='playing').length;
+  document.getElementById('finishedCount').textContent = games.filter(g=>g.status==='finished').length;
+}
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderGrid();
+}
+
+// ============================================================
+//  MODAL
+// ============================================================
+function initEmojiPicker() {
+  const emojis = ['🎮','🕹️','🗡️','🛡️','🔫','🏎️','🚗','🏁','⚽','🧩','👾','🔥','💀','🏆','🎯','🚀'];
+  document.getElementById('emojiPicker').innerHTML = emojis.map(e=>
+    `<span class="emoji-opt ${e===selectedEmoji?'sel':''}" onclick="selectEmoji(this,'${e}')">${e}</span>`
+  ).join('');
+}
+function selectEmoji(el,em) { document.querySelectorAll('.emoji-opt').forEach(e=>e.classList.remove('sel')); el.classList.add('sel'); selectedEmoji=em; }
+function initRating(v=0) {
+  selectedRating=v;
+  document.querySelectorAll('.r-star').forEach(s=>{ const sv=parseInt(s.dataset.v); s.classList.toggle('active',sv<=v); s.onclick=()=>{selectedRating=sv;initRating(sv);}; });
+}
+function openAddModal() { editingId=null; document.getElementById('modalTitle').textContent='AJOUTER UN JEU'; document.getElementById('gameTitle').value=''; document.getElementById('gamePlatform').value=''; document.getElementById('gameGenre').value=''; document.getElementById('gameStatus').value='playing'; document.getElementById('gameNotes').value=''; selectedEmoji='🎮'; initEmojiPicker(); initRating(0); document.getElementById('addModal').classList.add('open'); }
+function openEditModal(id) { const g=games.find(x=>x.id===id); if(!g)return; editingId=id; document.getElementById('modalTitle').textContent='MODIFIER LE JEU'; document.getElementById('gameTitle').value=g.title; document.getElementById('gamePlatform').value=g.platform||''; document.getElementById('gameGenre').value=g.genre||''; document.getElementById('gameStatus').value=g.status; document.getElementById('gameNotes').value=g.notes||''; selectedEmoji=g.emoji||'🎮'; initEmojiPicker(); initRating(g.rating||0); document.getElementById('addModal').classList.add('open'); }
+function closeModal() { document.getElementById('addModal').classList.remove('open'); }
+function saveGame() {
+  const title=document.getElementById('gameTitle').value.trim();
+  if(!title){ document.getElementById('gameTitle').style.borderColor='var(--accent3)'; setTimeout(()=>document.getElementById('gameTitle').style.borderColor='',1500); return; }
+  const data={ title, platform:document.getElementById('gamePlatform').value, genre:document.getElementById('gameGenre').value, status:document.getElementById('gameStatus').value, notes:document.getElementById('gameNotes').value, emoji:selectedEmoji, rating:selectedRating };
+  if(editingId){ const i=games.findIndex(g=>g.id===editingId); games[i]={...games[i],...data}; }
+  else { games.push({id:nextId(),...data}); }
+  save(); closeModal(); renderGrid();
+}
+function openDeleteModal(id) { deleteId=id; const g=games.find(x=>x.id===id); document.getElementById('deleteGameName').textContent=g.title; document.getElementById('deleteModal').classList.add('open'); }
+function closeDeleteModal() { document.getElementById('deleteModal').classList.remove('open'); deleteId=null; }
+function confirmDelete() { if(!deleteId)return; games=games.filter(g=>g.id!==deleteId); save(); closeDeleteModal(); renderGrid(); }
+document.getElementById('addModal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeModal();});
+document.getElementById('deleteModal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeDeleteModal();});
+
+// ============================================================
+//  GAME ENGINE
+// ============================================================
+const keys = {};
+window.addEventListener('keydown', e=>{ keys[e.key]=true; if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault(); });
+window.addEventListener('keyup', e=>{ keys[e.key]=false; });
+
+function stopGame() {
+  if(animId){ cancelAnimationFrame(animId); animId=null; }
+  currentGame=null;
+}
+
+function startGame(gameId) {
+  stopGame();
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = 640;
+  canvas.height = 480;
+  currentGame = gameId;
+
+  if(gameId === 'neon_racer') runNeonRacer(canvas, ctx);
+  else if(gameId === 'pixel_drift') runPixelDrift(canvas, ctx);
+  else if(gameId === 'turbo_dodge') runTurboDodge(canvas, ctx);
+}
+
+// ============================================================
+//  GAME 1 — NEON RACER
+// ============================================================
+function runNeonRacer(canvas, ctx) {
+  const W=640, H=480;
+  let state = 'intro'; // intro | playing | dead
+  let score=0, hiScore=parseInt(localStorage.getItem('nr_hi')||'0');
+  let speed=4, boostTimer=0;
+  let player = {x:W/2-20, y:H-100, w:38, h:60, lane:2};
+  let obstacles=[], particles=[], roadY=0;
+  let frame=0;
+  const LANES=[80,200,320,440,560];
+  const COLORS=['#ff3d71','#00f5a0','#7b2fff','#ffd600','#00c8ff'];
+
+  function reset() {
+    state='playing'; score=0; speed=4; boostTimer=0;
+    player.x=W/2-19; player.lane=2;
+    obstacles=[]; particles=[]; frame=0;
+    spawnObstacle();
+  }
+
+  function spawnObstacle() {
+    const lane=Math.floor(Math.random()*5);
+    const colors=['#ff3d71','#7b2fff','#ffd600','#00c8ff','#ff9f00'];
+    obstacles.push({x:LANES[lane]-20,y:-80,w:40,h:60,color:colors[Math.floor(Math.random()*colors.length)],lane});
+  }
+
+  function spawnParticle(x,y,c) {
+    for(let i=0;i<8;i++) particles.push({x,y,vx:(Math.random()-0.5)*6,vy:(Math.random()-0.5)*6,life:1,color:c,r:Math.random()*4+2});
+  }
+
+  function drawRoad() {
+    ctx.fillStyle='#0a0b10';
+    ctx.fillRect(0,0,W,H);
+    // road
+    ctx.fillStyle='#12141f';
+    ctx.fillRect(60,0,W-120,H);
+    // lane lines
+    for(let i=1;i<5;i++){
+      const lx=60+i*(W-120)/5;
+      ctx.strokeStyle='rgba(255,255,255,0.08)';
+      ctx.lineWidth=2;
+      ctx.setLineDash([40,40]);
+      ctx.lineDashOffset=-roadY;
+      ctx.beginPath();ctx.moveTo(lx,0);ctx.lineTo(lx,H);ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    // borders
+    const grad1=ctx.createLinearGradient(0,0,60,0);
+    grad1.addColorStop(0,'#00f5a0'); grad1.addColorStop(1,'transparent');
+    ctx.fillStyle=grad1; ctx.fillRect(0,0,60,H);
+    const grad2=ctx.createLinearGradient(W-60,0,W,0);
+    grad2.addColorStop(0,'transparent'); grad2.addColorStop(1,'#00f5a0');
+    ctx.fillStyle=grad2; ctx.fillRect(W-60,0,60,H);
+  }
+
+  function drawPlayer() {
+    const px=player.x, py=player.y;
+    const boost=boostTimer>0;
+    // glow
+    ctx.shadowColor=boost?'#00f5a0':'#7b2fff';
+    ctx.shadowBlur=20;
+    // body
+    ctx.fillStyle=boost?'#00f5a0':'#7b2fff';
+    ctx.fillRect(px+6,py,player.w-12,player.h);
+    ctx.fillRect(px,py+15,player.w,player.h-30);
+    // cockpit
+    ctx.fillStyle='#00c8ff'; ctx.fillRect(px+10,py+8,player.w-20,20);
+    // wheels
+    ctx.fillStyle='#1a1c28'; [[px-2,py+10],[px+player.w-6,py+10],[px-2,py+player.h-20],[px+player.w-6,py+player.h-20]].forEach(([wx,wy])=>ctx.fillRect(wx,wy,8,14));
+    // exhaust
+    if(boost) { ctx.fillStyle='rgba(0,245,160,0.5)'; ctx.fillRect(px+12,py+player.h,6,15+Math.random()*10); ctx.fillRect(px+player.w-18,py+player.h,6,15+Math.random()*10); }
+    ctx.shadowBlur=0;
+  }
+
+  function drawObstacle(o) {
+    ctx.shadowColor=o.color; ctx.shadowBlur=15;
+    ctx.fillStyle=o.color; ctx.fillRect(o.x+6,o.y,o.w-12,o.h);
+    ctx.fillRect(o.x,o.y+12,o.w,o.h-24);
+    ctx.fillStyle='rgba(0,0,0,0.4)'; ctx.fillRect(o.x+10,o.y+6,o.w-20,18);
+    ctx.fillStyle='#1a1c28'; [[o.x-2,o.y+8],[o.x+o.w-6,o.y+8],[o.x-2,o.y+o.h-18],[o.x+o.w-6,o.y+o.h-18]].forEach(([wx,wy])=>ctx.fillRect(wx,wy,8,12));
+    ctx.shadowBlur=0;
+  }
+
+  function drawHUD() {
+    ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(0,0,W,44);
+    ctx.fillStyle='#00f5a0'; ctx.font="700 14px 'Orbitron', monospace";
+    ctx.fillText('SCORE',12,16); ctx.fillText(String(score).padStart(6,'0'),12,34);
+    ctx.fillStyle='#ffd600'; ctx.fillText('RECORD',W/2-30,16); ctx.fillText(String(hiScore).padStart(6,'0'),W/2-30,34);
+    ctx.fillStyle='#7b2fff'; ctx.fillText('VITESSE',W-90,16); ctx.fillText(Math.round(speed*15)+' km/h',W-90,34);
+    if(boostTimer>0) { ctx.fillStyle='#00f5a0'; ctx.font="bold 18px 'Orbitron'"; ctx.fillText('⚡ BOOST!',W/2-46,H-16); }
+  }
+
+  function drawIntro() {
+    ctx.fillStyle='rgba(0,0,0,0.85)'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#00f5a0'; ctx.font="900 40px 'Orbitron'"; ctx.textAlign='center';
+    ctx.fillText('NEON RACER',W/2,H/2-60);
+    ctx.fillStyle='#e8eaf6'; ctx.font="14px 'Space Mono'";
+    ctx.fillText('← → pour changer de voie',W/2,H/2-10);
+    ctx.fillText('ESPACE pour booster',W/2,H/2+16);
+    ctx.fillStyle='rgba(0,245,160,0.8)'; ctx.font="bold 16px 'Orbitron'";
+    ctx.fillText('[ APPUIE SUR ESPACE ]',W/2,H/2+60);
+    ctx.textAlign='left';
+  }
+
+  function drawDead() {
+    ctx.fillStyle='rgba(0,0,0,0.75)'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#ff3d71'; ctx.font="900 48px 'Orbitron'"; ctx.textAlign='center';
+    ctx.fillText('CRASH !',W/2,H/2-50);
+    ctx.fillStyle='#e8eaf6'; ctx.font="16px 'Orbitron'";
+    ctx.fillText('SCORE: '+score,W/2,H/2+4);
+    ctx.fillStyle='#ffd600'; ctx.fillText('RECORD: '+hiScore,W/2,H/2+34);
+    ctx.fillStyle='rgba(0,245,160,0.8)'; ctx.font="bold 14px 'Orbitron'";
+    ctx.fillText('[ ESPACE = REJOUER ]',W/2,H/2+80);
+    ctx.textAlign='left';
+  }
+
+  function loop() {
+    if(currentGame !== 'neon_racer') return;
+    ctx.clearRect(0,0,W,H);
+    drawRoad();
+    roadY=(roadY+speed)%80;
+
+    if(state==='intro') {
+      drawPlayer();
+      drawIntro();
+      if(keys[' ']) { keys[' ']=false; reset(); }
+    } else if(state==='playing') {
+      frame++;
+      score++;
+      speed = 4 + Math.floor(score/600)*0.5;
+      if(speed>18) speed=18;
+      if(boostTimer>0) { speed=Math.min(speed+4,22); boostTimer--; }
+
+      // input
+      const tx=LANES[player.lane]-19;
+      if(keys['ArrowLeft']&&player.lane>0){ player.lane--; keys['ArrowLeft']=false; }
+      if(keys['ArrowRight']&&player.lane<4){ player.lane++; keys['ArrowRight']=false; }
+      if(keys[' ']&&boostTimer===0){ boostTimer=80; keys[' ']=false; }
+      player.x += (LANES[player.lane]-19-player.x)*0.15;
+
+      // obstacles
+      if(frame%(Math.max(30,80-Math.floor(score/300)))===0) spawnObstacle();
+      obstacles.forEach(o=>o.y+=speed);
+      obstacles=obstacles.filter(o=>o.y<H+100);
+
+      // collision
+      for(const o of obstacles){
+        if(o.y+o.h>player.y&&o.y<player.y+player.h&&o.x+o.w>player.x+4&&o.x<player.x+player.w-4){
+          spawnParticle(player.x+player.w/2,player.y+player.h/2,'#ff3d71');
+          state='dead';
+          if(score>hiScore){hiScore=score;localStorage.setItem('nr_hi',String(hiScore));}
+          break;
+        }
+      }
+
+      // particles
+      particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.life-=0.04;});
+      particles=particles.filter(p=>p.life>0);
+
+      obstacles.forEach(o=>drawObstacle(o));
+      particles.forEach(p=>{ctx.globalAlpha=p.life;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;});
+      drawPlayer();
+      drawHUD();
+
+    } else if(state==='dead') {
+      obstacles.forEach(o=>drawObstacle(o));
+      drawPlayer();
+      drawHUD();
+      drawDead();
+      if(keys[' ']){ keys[' ']=false; reset(); }
+    }
+
+    animId=requestAnimationFrame(loop);
+  }
+  animId=requestAnimationFrame(loop);
+}
+
+// ============================================================
+//  GAME 2 — PIXEL DRIFT (top-down circuit)
+// ============================================================
+function runPixelDrift(canvas, ctx) {
+  const W=640, H=480;
+  let state='intro';
+  let score=0, lap=0, hiScore=parseInt(localStorage.getItem('pd_hi')||'0');
+  let frame=0;
+
+  // Track waypoints (circuit oval)
+  const WAYPOINTS=[
+    {x:320,y:60},{x:500,y:80},{x:580,y:180},{x:570,y:300},{x:500,y:400},{x:320,y:430},{x:140,y:400},{x:70,y:300},{x:60,y:180},{x:140,y:80}
+  ];
+  let wpIdx=0;
+  let car={x:320,y:110,angle:-Math.PI/2,speed:0,maxSpeed:5,steer:0};
+  let npcs=[
+    {x:300,y:110,angle:-Math.PI/2,speed:3.5,wpIdx:3,color:'#ff3d71'},
+    {x:340,y:120,angle:-Math.PI/2,speed:3.2,wpIdx:6,color:'#ffd600'},
+    {x:310,y:130,angle:-Math.PI/2,speed:3.8,wpIdx:1,color:'#7b2fff'},
+  ];
+  let particles=[], raceTime=0;
+  let playerLapProgress=0, lastPassY=110, lapsCount=0;
+
+  function reset() {
+    state='playing'; score=0; lap=0; frame=0; raceTime=0;
+    wpIdx=0; car={x:320,y:110,angle:-Math.PI/2,speed:0,maxSpeed:5,steer:0};
+    npcs=[
+      {x:300,y:110,angle:-Math.PI/2,speed:3.5+Math.random()*0.5,wpIdx:3,color:'#ff3d71'},
+      {x:340,y:120,angle:-Math.PI/2,speed:3.0+Math.random()*0.5,wpIdx:6,color:'#ffd600'},
+      {x:310,y:130,angle:-Math.PI/2,speed:3.8+Math.random()*0.3,wpIdx:1,color:'#7b2fff'},
+    ];
+    particles=[];lapsCount=0;
+  }
+
+  function drawTrack() {
+    ctx.fillStyle='#0a0b10'; ctx.fillRect(0,0,W,H);
+    // grass
+    ctx.fillStyle='#0d1a0d'; ctx.fillRect(0,0,W,H);
+    // road
+    ctx.strokeStyle='#222535'; ctx.lineWidth=90; ctx.lineJoin='round';
+    ctx.beginPath(); ctx.moveTo(WAYPOINTS[0].x,WAYPOINTS[0].y);
+    WAYPOINTS.forEach(p=>ctx.lineTo(p.x,p.y)); ctx.closePath(); ctx.stroke();
+    // road center line
+    ctx.strokeStyle='rgba(0,245,160,0.06)'; ctx.lineWidth=2; ctx.setLineDash([20,20]);
+    ctx.beginPath(); ctx.moveTo(WAYPOINTS[0].x,WAYPOINTS[0].y);
+    WAYPOINTS.forEach(p=>ctx.lineTo(p.x,p.y)); ctx.closePath(); ctx.stroke();
+    ctx.setLineDash([]);
+    // start line
+    ctx.fillStyle='rgba(255,255,255,0.8)'; ctx.fillRect(310,95,20,4);
+    ctx.fillStyle='#00f5a0'; ctx.font="10px 'Orbitron'"; ctx.fillText('START',295,92);
+  }
+
+  function drawCar(c, color, glow) {
+    ctx.save(); ctx.translate(c.x,c.y); ctx.rotate(c.angle);
+    if(glow){ ctx.shadowColor=color; ctx.shadowBlur=16; }
+    const w=12,h=20;
+    ctx.fillStyle=color; ctx.fillRect(-w/2,-h/2,w,h);
+    ctx.fillStyle='rgba(0,200,255,0.8)'; ctx.fillRect(-w/2+2,-h/2+3,w-4,6);
+    ctx.fillStyle='#111'; ctx.fillRect(-w/2-3,-h/2+2,4,6); ctx.fillRect(w/2-1,-h/2+2,4,6);
+    ctx.fillRect(-w/2-3,h/2-8,4,6); ctx.fillRect(w/2-1,h/2-8,4,6);
+    ctx.shadowBlur=0; ctx.restore();
+  }
+
+  function moveNPC(n) {
+    const wp=WAYPOINTS[n.wpIdx%WAYPOINTS.length];
+    const dx=wp.x-n.x, dy=wp.y-n.y, dist=Math.hypot(dx,dy);
+    if(dist<20) { n.wpIdx=(n.wpIdx+1)%WAYPOINTS.length; }
+    const ta=Math.atan2(dy,dx);
+    n.angle=ta;
+    n.x+=Math.cos(ta)*n.speed; n.y+=Math.sin(ta)*n.speed;
+  }
+
+  function drawHUD() {
+    ctx.fillStyle='rgba(0,0,0,0.55)'; ctx.fillRect(0,0,W,44);
+    ctx.fillStyle='#00f5a0'; ctx.font="700 13px 'Orbitron'";
+    ctx.fillText('TOUR',12,15); ctx.fillText(`${lapsCount}/3`,12,34);
+    ctx.fillStyle='#ffd600'; ctx.fillText('TEMPS',W/2-28,15); ctx.fillText((raceTime/60).toFixed(1)+'s',W/2-28,34);
+    ctx.fillStyle='#7b2fff'; ctx.fillText('VITESSE',W-100,15); ctx.fillText(Math.round(car.speed*40)+' km/h',W-100,34);
+  }
+
+  function drawOverlay(title, c1, lines, cta) {
+    ctx.fillStyle='rgba(0,0,0,0.82)'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle=c1; ctx.font="900 38px 'Orbitron'"; ctx.textAlign='center';
+    ctx.fillText(title,W/2,H/2-60);
+    ctx.fillStyle='#e8eaf6'; ctx.font="13px 'Space Mono'";
+    lines.forEach((l,i)=>ctx.fillText(l,W/2,H/2-10+i*26));
+    ctx.fillStyle='rgba(0,245,160,0.8)'; ctx.font="bold 14px 'Orbitron'";
+    ctx.fillText(cta,W/2,H/2+100);
+    ctx.textAlign='left';
+  }
+
+  function loop() {
+    if(currentGame!=='pixel_drift') return;
+    ctx.clearRect(0,0,W,H);
+    drawTrack();
+
+    if(state==='intro') {
+      drawCar(car,'#00f5a0',true);
+      drawOverlay('PIXEL DRIFT','#00f5a0',['↑↓ pour accélérer/freiner','← → pour virer','3 tours pour gagner !'],'[ ESPACE = DÉMARRER ]');
+      if(keys[' ']){keys[' ']=false;reset();}
+    } else if(state==='playing'||state==='win') {
+      frame++; raceTime++;
+      // player steering
+      if(keys['ArrowLeft']) car.angle-=0.045;
+      if(keys['ArrowRight']) car.angle+=0.045;
+      if(keys['ArrowUp']) car.speed=Math.min(car.speed+0.18,car.maxSpeed);
+      else if(keys['ArrowDown']) car.speed=Math.max(car.speed-0.25,0);
+      else car.speed=Math.max(car.speed-0.07,0);
+      car.x+=Math.cos(car.angle)*car.speed;
+      car.y+=Math.sin(car.angle)*car.speed;
+      // wrap
+      if(car.x<0)car.x=0; if(car.x>W)car.x=W; if(car.y<0)car.y=0; if(car.y>H)car.y=H;
+      // lap detection
+      if(car.y<115&&car.y>95&&lastPassY>120&&car.x>300&&car.x<340) { lapsCount++; if(lapsCount>=3&&state==='playing'){state='win';if(raceTime>hiScore){hiScore=raceTime;localStorage.setItem('pd_hi',String(hiScore));}} }
+      lastPassY=car.y;
+      // NPCs
+      npcs.forEach(n=>moveNPC(n));
+      // draw
+      npcs.forEach(n=>drawCar(n,n.color,false));
+      drawCar(car,'#00f5a0',true);
+      particles.forEach(p=>{ctx.globalAlpha=p.life;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;});
+      particles=particles.filter(p=>(p.life-=0.04)>0);
+      drawHUD();
+      if(state==='win') { drawOverlay('VICTOIRE !','#00f5a0',['Terminé en '+(raceTime/60).toFixed(1)+'s',''],'[ ESPACE = REJOUER ]'); if(keys[' ']){keys[' ']=false;reset();} }
+    }
+    animId=requestAnimationFrame(loop);
+  }
+  animId=requestAnimationFrame(loop);
+}
+
+// ============================================================
+//  GAME 3 — TURBO DODGE
+// ============================================================
+function runTurboDodge(canvas, ctx) {
+  const W=640, H=480;
+  let state='intro';
+  let score=0, hiScore=parseInt(localStorage.getItem('td_hi')||'0');
+  let frame=0;
+  let player={x:W/2,y:H/2,w:36,h:54,speed:3.5,angle:0};
+  let enemies=[], bullets=[], stars=[], particles=[];
+  let wave=1, waveTimer=0, immunity=120;
+
+  function spawnStars() { for(let i=0;i<60;i++) stars.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.5+0.5,v:Math.random()*0.3+0.1}); }
+  spawnStars();
+
+  function spawnEnemy() {
+    const side=Math.floor(Math.random()*4);
+    let x,y;
+    if(side===0){x=Math.random()*W;y=-50;}
+    else if(side===1){x=W+50;y=Math.random()*H;}
+    else if(side===2){x=Math.random()*W;y=H+50;}
+    else{x=-50;y=Math.random()*H;}
+    const speed=1.5+wave*0.3+Math.random()*1;
+    const colors=['#ff3d71','#ff9f00','#7b2fff','#00c8ff'];
+    enemies.push({x,y,w:34,h:50,angle:Math.atan2(player.y-y,player.x-x),speed,color:colors[Math.floor(Math.random()*colors.length)],hp:1+Math.floor(wave/3)});
+  }
+
+  function reset() {
+    state='playing'; score=0; frame=0; wave=1; waveTimer=0; immunity=120;
+    player.x=W/2; player.y=H/2; player.angle=0;
+    enemies=[]; bullets=[]; particles=[];
+  }
+
+  function drawBg() {
+    ctx.fillStyle='#060810'; ctx.fillRect(0,0,W,H);
+    // moving stars
+    stars.forEach(s=>{ s.y+=s.v; if(s.y>H)s.y=0; ctx.fillStyle='rgba(255,255,255,0.5)'; ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill(); });
+    // track borders
+    ctx.strokeStyle='rgba(0,245,160,0.12)'; ctx.lineWidth=3; ctx.strokeRect(30,30,W-60,H-60);
+    ctx.strokeStyle='rgba(0,245,160,0.05)'; ctx.lineWidth=1; ctx.strokeRect(50,50,W-100,H-100);
+  }
+
+  function drawPlayerCar() {
+    ctx.save(); ctx.translate(player.x,player.y); ctx.rotate(player.angle);
+    const flash=immunity>0&&Math.floor(immunity/6)%2===0;
+    ctx.shadowColor='#00f5a0'; ctx.shadowBlur=flash?0:20;
+    ctx.fillStyle=flash?'rgba(0,245,160,0.3)':'#00f5a0';
+    const w=14,h=22;
+    ctx.fillRect(-w/2,-h/2,w,h);
+    ctx.fillRect(-w/2-4,-h/2+4,w+8,h-8);
+    ctx.fillStyle='#00c8ff'; ctx.fillRect(-w/2+2,-h/2+3,w-4,7);
+    ctx.fillStyle='#1a1c28';
+    [[-w/2-5,-h/2+2],[w/2+1,-h/2+2],[-w/2-5,h/2-8],[w/2+1,h/2-8]].forEach(([bx,by])=>ctx.fillRect(bx,by,4,7));
+    ctx.shadowBlur=0; ctx.restore();
+  }
+
+  function drawEnemy(e) {
+    ctx.save(); ctx.translate(e.x,e.y); ctx.rotate(e.angle+Math.PI);
+    ctx.shadowColor=e.color; ctx.shadowBlur=12;
+    ctx.fillStyle=e.color;
+    ctx.fillRect(-14,-22,28,44); ctx.fillRect(-18,-14,36,28);
+    ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(-10,-18,20,12);
+    if(e.hp>1){ ctx.fillStyle='#fff'; ctx.font="bold 12px monospace"; ctx.textAlign='center'; ctx.fillText(e.hp,0,-30); ctx.textAlign='left'; }
+    ctx.shadowBlur=0; ctx.restore();
+  }
+
+  function drawHUD() {
+    ctx.fillStyle='rgba(0,0,0,0.55)'; ctx.fillRect(0,0,W,44);
+    ctx.fillStyle='#00f5a0'; ctx.font="700 13px 'Orbitron'";
+    ctx.fillText('SCORE',12,15); ctx.fillText(String(score).padStart(5,'0'),12,34);
+    ctx.fillStyle='#ffd600'; ctx.fillText('RECORD',W/2-30,15); ctx.fillText(String(hiScore).padStart(5,'0'),W/2-30,34);
+    ctx.fillStyle='#7b2fff'; ctx.fillText('VAGUE',W-80,15); ctx.fillText(String(wave),W-80,34);
+  }
+
+  function loop() {
+    if(currentGame!=='turbo_dodge') return;
+    ctx.clearRect(0,0,W,H);
+    drawBg();
+
+    if(state==='intro') {
+      drawPlayerCar();
+      ctx.fillStyle='rgba(0,0,0,0.82)'; ctx.fillRect(0,0,W,H);
+      ctx.fillStyle='#00f5a0'; ctx.font="900 36px 'Orbitron'"; ctx.textAlign='center';
+      ctx.fillText('TURBO DODGE',W/2,H/2-60);
+      ctx.fillStyle='#e8eaf6'; ctx.font="13px 'Space Mono'";
+      ['↑↓←→ pour se déplacer','Évite les voitures ennemies !','Survie le plus longtemps possible'].forEach((l,i)=>ctx.fillText(l,W/2,H/2-4+i*24));
+      ctx.fillStyle='rgba(0,245,160,0.8)'; ctx.font="bold 14px 'Orbitron'"; ctx.fillText('[ ESPACE = DÉMARRER ]',W/2,H/2+84);
+      ctx.textAlign='left';
+      if(keys[' ']){keys[' ']=false;reset();}
+    } else if(state==='playing') {
+      frame++; score++;
+      waveTimer++;
+      if(waveTimer>400){wave++;waveTimer=0;}
+      if(immunity>0) immunity--;
+
+      // player move
+      if(keys['ArrowLeft'])player.x-=player.speed;
+      if(keys['ArrowRight'])player.x+=player.speed;
+      if(keys['ArrowUp'])player.y-=player.speed;
+      if(keys['ArrowDown'])player.y+=player.speed;
+      player.x=Math.max(32,Math.min(W-32,player.x));
+      player.y=Math.max(50,Math.min(H-32,player.y));
+
+      // spawn
+      const rate=Math.max(60-wave*8,20);
+      if(frame%rate===0) spawnEnemy();
+
+      // move enemies
+      enemies.forEach(e=>{
+        const da=Math.atan2(player.y-e.y,player.x-e.x);
+        e.angle=da; e.x+=Math.cos(da)*e.speed; e.y+=Math.sin(da)*e.speed;
+      });
+
+      // collision
+      if(immunity===0){
+        for(const e of enemies){
+          if(Math.abs(e.x-player.x)<22&&Math.abs(e.y-player.y)<28){
+            for(let i=0;i<12;i++) particles.push({x:player.x,y:player.y,vx:(Math.random()-0.5)*8,vy:(Math.random()-0.5)*8,life:1,color:i%2?'#ff3d71':'#ffd600',r:Math.random()*5+2});
+            state='dead'; if(score>hiScore){hiScore=score;localStorage.setItem('td_hi',String(hiScore));}
+            break;
+          }
+        }
+      }
+
+      // particles
+      particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;});
+      particles=particles.filter(p=>(p.life-=0.03)>0);
+
+      enemies.forEach(e=>drawEnemy(e));
+      particles.forEach(p=>{ctx.globalAlpha=p.life;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;});
+      drawPlayerCar();
+      drawHUD();
+
+    } else if(state==='dead') {
+      enemies.forEach(e=>drawEnemy(e));
+      particles.forEach(p=>{ctx.globalAlpha=p.life;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;});
+      particles=particles.filter(p=>(p.life-=0.03)>0);
+      ctx.fillStyle='rgba(0,0,0,0.7)'; ctx.fillRect(0,0,W,H);
+      ctx.fillStyle='#ff3d71'; ctx.font="900 44px 'Orbitron'"; ctx.textAlign='center'; ctx.fillText('CRASH!',W/2,H/2-55);
+      ctx.fillStyle='#e8eaf6'; ctx.font="15px 'Orbitron'"; ctx.fillText('SCORE: '+score,W/2,H/2+5);
+      ctx.fillStyle='#ffd600'; ctx.fillText('RECORD: '+hiScore,W/2,H/2+35);
+      ctx.fillStyle='rgba(0,245,160,0.8)'; ctx.font="bold 14px 'Orbitron'"; ctx.fillText('[ ESPACE = REJOUER ]',W/2,H/2+80);
+      ctx.textAlign='left';
+      if(keys[' ']){keys[' ']=false;reset();}
+    }
+    animId=requestAnimationFrame(loop);
+  }
+  animId=requestAnimationFrame(loop);
+}
+
+// ============================================================
+//  INIT
+// ============================================================
+initEmojiPicker(); initRating(0); renderGrid();
+</script>
+</body>
+</html>
